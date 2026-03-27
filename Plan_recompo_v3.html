@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Recompo 3J</title>
+
+  <!-- PWA Meta Tags -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Recompo 3J">
+  <meta name="theme-color" content="#0f0f10">
+  <meta name="description" content="Programme recomposition corporelle 3 jours par semaine">
+
+  <!-- PWA Manifest inline via JS -->
+  <link id="manifest-link" rel="manifest" href="#">
+
+  <!-- Apple Touch Icons (inline SVG via data URI) -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230f0f10'/%3E%3Ctext x='90' y='120' font-size='90' text-anchor='middle' font-family='system-ui'%3E💪%3C/text%3E%3C/svg%3E">
+
+  <style>
+    /* Polices système de qualité en fallback offline — chargement Google Fonts si réseau dispo */
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap');
+    /* Fallback stack : si offline, utilise des équivalents système proches */
+
+    :root {
+      --bg: #0f0f10;
+      --surface: #1a1a1c;
+      --surface2: #242427;
+      --border: rgba(255,255,255,0.08);
+      --text: #f0ede8;
+      --text2: rgba(240,237,232,0.5);
+      --text3: rgba(240,237,232,0.28);
+
+      --blue: #3b82f6;
+      --blue-dim: rgba(59,130,246,0.12);
+      --blue-text: #93c5fd;
+      --green: #22c55e;
+      --green-dim: rgba(34,197,94,0.12);
+      --green-text: #86efac;
+      --amber: #f59e0b;
+      --amber-dim: rgba(245,158,11,0.12);
+      --amber-text: #fcd34d;
+
+      --lundi-bg: #1a2235;
+      --lundi-accent: #3b82f6;
+      --mercredi-bg: #1a2b22;
+      --mercredi-accent: #22c55e;
+      --vendredi-bg: #2b2010;
+      --vendredi-accent: #f59e0b;
+
+      --radius: 16px;
+      --radius-sm: 10px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Mono', 'Cascadia Code', 'SF Mono', 'Consolas', 'Courier New', monospace;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior: none;
+    }
+
+    /* ── LAYOUT ── */
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    /* ── HEADER ── */
+    .header {
+      padding: calc(var(--safe-top) + 14px) 20px 0;
+      flex-shrink: 0;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .app-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: var(--text);
+    }
+
+    .app-title span {
+      color: var(--lundi-accent);
+    }
+
+    .install-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text2);
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      padding: 7px 12px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all .2s;
+      white-space: nowrap;
+    }
+    .install-btn:active { transform: scale(0.97); opacity: 0.8; }
+    .install-btn.hidden { display: none; }
+
+    /* ── DAY TABS ── */
+    .day-tabs {
+      display: flex;
+      gap: 6px;
+      padding-bottom: 16px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .day-tabs::-webkit-scrollbar { display: none; }
+
+    .day-tab {
+      flex-shrink: 0;
+      padding: 8px 16px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      transition: all .2s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .day-tab .tab-day {
+      font-size: 10px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--text3);
+      margin-bottom: 2px;
+    }
+    .day-tab .tab-name {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text2);
+    }
+
+    .day-tab[data-day="lundi"].active { background: var(--lundi-bg); border-color: var(--lundi-accent); }
+    .day-tab[data-day="lundi"].active .tab-day { color: var(--blue-text); }
+    .day-tab[data-day="lundi"].active .tab-name { color: var(--blue-text); }
+
+    .day-tab[data-day="mercredi"].active { background: var(--mercredi-bg); border-color: var(--mercredi-accent); }
+    .day-tab[data-day="mercredi"].active .tab-day { color: var(--green-text); }
+    .day-tab[data-day="mercredi"].active .tab-name { color: var(--green-text); }
+
+    .day-tab[data-day="vendredi"].active { background: var(--vendredi-bg); border-color: var(--vendredi-accent); }
+    .day-tab[data-day="vendredi"].active .tab-day { color: var(--amber-text); }
+    .day-tab[data-day="vendredi"].active .tab-name { color: var(--amber-text); }
+
+    .day-tab[data-day="cardio"].active { background: var(--surface2); border-color: rgba(255,255,255,0.2); }
+    .day-tab[data-day="cardio"].active .tab-day { color: var(--text); }
+    .day-tab[data-day="cardio"].active .tab-name { color: var(--text); }
+
+    /* ── CONTENT AREA ── */
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 0 16px calc(var(--safe-bottom) + 20px);
+      scrollbar-width: none;
+    }
+    .content::-webkit-scrollbar { display: none; }
+
+    /* ── DAY PANELS ── */
+    .day-panel { display: none; }
+    .day-panel.active { display: block; }
+
+    /* ── DAY HERO ── */
+    .day-hero {
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 12px;
+    }
+    .day-hero[data-day="lundi"] { background: var(--lundi-bg); border: 1px solid rgba(59,130,246,0.25); }
+    .day-hero[data-day="mercredi"] { background: var(--mercredi-bg); border: 1px solid rgba(34,197,94,0.25); }
+    .day-hero[data-day="vendredi"] { background: var(--vendredi-bg); border: 1px solid rgba(245,158,11,0.25); }
+
+    .hero-label {
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    [data-day="lundi"] .hero-label { color: var(--blue-text); }
+    [data-day="mercredi"] .hero-label { color: var(--green-text); }
+    [data-day="vendredi"] .hero-label { color: var(--amber-text); }
+
+    .hero-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+    .hero-sub {
+      font-size: 12px;
+      color: var(--text2);
+    }
+
+    /* ── SECTION LABEL ── */
+    .section-label {
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--text3);
+      margin: 16px 0 8px 4px;
+    }
+
+    /* ── EXERCISE CARD ── */
+    .ex-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 8px;
+      overflow: hidden;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: border-color .2s;
+    }
+    .ex-card.open { border-color: rgba(255,255,255,0.15); }
+
+    .ex-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      gap: 10px;
+    }
+
+    .ex-left { flex: 1; min-width: 0; }
+
+    .ex-name {
+      font-size: 14px;
+      color: var(--text);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ex-scheme {
+      font-size: 11px;
+      color: var(--text2);
+      margin-top: 2px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 9px;
+      font-weight: 500;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 6px;
+      vertical-align: middle;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+    .badge-force { background: var(--blue-dim); color: var(--blue-text); }
+    .badge-hyp   { background: var(--green-dim); color: var(--green-text); }
+    .badge-mob   { background: var(--amber-dim); color: var(--amber-text); }
+
+    .ex-chevron {
+      color: var(--text3);
+      font-size: 14px;
+      transition: transform .25s;
+      flex-shrink: 0;
+    }
+    .ex-card.open .ex-chevron { transform: rotate(180deg); }
+
+    /* ── EXERCISE DETAIL ── */
+    .ex-detail {
+      display: none;
+      padding: 0 16px 14px;
+      border-top: 1px solid var(--border);
+    }
+    .ex-card.open .ex-detail { display: block; }
+
+    .ex-start {
+      font-size: 12px;
+      color: var(--text2);
+      padding-top: 12px;
+      margin-bottom: 10px;
+    }
+    .ex-start strong { color: var(--text); font-weight: 500; }
+
+    .signal-row { display: flex; flex-direction: column; gap: 8px; }
+
+    .signal {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--surface2);
+    }
+    .sig-icon { font-size: 13px; flex-shrink: 0; margin-top: 1px; }
+    .sig-text { color: var(--text2); }
+
+    /* ── CARDIO PANEL ── */
+    .cardio-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .cardio-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+    }
+    .cardio-label {
+      font-size: 10px;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin-bottom: 4px;
+    }
+    .cardio-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+    .cardio-desc {
+      font-size: 12px;
+      color: var(--text2);
+    }
+
+    /* ── PROG NOTE ── */
+    .prog-note {
+      margin-top: 16px;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      border-left: 3px solid rgba(255,255,255,0.2);
+      font-size: 12px;
+      color: var(--text2);
+      line-height: 1.6;
+    }
+
+    /* ── CHARGE TRACKER ── */
+    .charge-tracker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: var(--surface2);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .charge-label {
+      font-size: 11px;
+      color: var(--text3);
+      flex-shrink: 0;
+    }
+    .charge-input {
+      background: var(--bg);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: 'DM Mono', 'Cascadia Code', monospace;
+      font-size: 13px;
+      width: 72px;
+      padding: 5px 8px;
+      text-align: center;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .charge-input:focus { border-color: rgba(255,255,255,0.3); }
+    .charge-unit {
+      font-size: 11px;
+      color: var(--text3);
+      flex-shrink: 0;
+    }
+    .charge-saved {
+      font-size: 10px;
+      color: var(--green-text);
+      opacity: 0;
+      transition: opacity .3s;
+      flex-shrink: 0;
+    }
+    .charge-saved.show { opacity: 1; }
+
+    /* ── WARMUP PANEL ── */
+    .warmup-hero {
+      background: #1e1a2e;
+      border: 1px solid rgba(168,85,247,0.25);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 12px;
+    }
+    .warmup-hero .hero-label { color: #d8b4fe; }
+    .warmup-hero .hero-title { color: var(--text); }
+
+    .warmup-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      margin-bottom: 8px;
+    }
+    .warmup-block-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: #d8b4fe;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+    .warmup-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .warmup-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .warmup-name { color: var(--text); }
+    .warmup-detail { color: var(--text2); text-align: right; }
+
+    /* ── ACCESSIBILITY ── */
+    .ex-card:focus-visible {
+      outline: 2px solid rgba(255,255,255,0.4);
+      outline-offset: 2px;
+    }
+    .day-tab:focus-visible {
+      outline: 2px solid rgba(255,255,255,0.4);
+      outline-offset: 2px;
+      border-radius: 20px;
+    }
+
+    /* ── INSTALL BANNER ── */
+    .install-banner {
+      position: fixed;
+      bottom: calc(var(--safe-bottom) + 16px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 32px);
+      max-width: 448px;
+      background: var(--surface2);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+      z-index: 100;
+      animation: slideUp .3s ease;
+    }
+    .install-banner.hidden { display: none; }
+
+    @keyframes slideUp {
+      from { transform: translateX(-50%) translateY(20px); opacity: 0; }
+      to   { transform: translateX(-50%) translateY(0); opacity: 1; }
+    }
+
+    .install-icon { font-size: 32px; flex-shrink: 0; }
+    .install-text { flex: 1; }
+    .install-text strong { display: block; font-size: 14px; color: var(--text); margin-bottom: 2px; }
+    .install-text span { font-size: 12px; color: var(--text2); }
+
+    .install-actions { display: flex; flex-direction: column; gap: 6px; }
+    .btn-install {
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity .2s;
+    }
+    .btn-install:active { opacity: 0.8; }
+    .btn-dismiss {
+      background: none;
+      border: none;
+      color: var(--text3);
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    /* iOS hint */
+    .ios-hint {
+      font-size: 12px;
+      color: var(--text2);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      margin-top: 12px;
+      line-height: 1.6;
+    }
+    .ios-hint strong { color: var(--text); }
+    .ios-hint.hidden { display: none; }
+  </style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-top">
+      <div class="app-title">Recompo <span>3J</span></div>
+      <button class="install-btn hidden" id="headerInstallBtn" onclick="triggerInstall()">
+        ＋ Écran d'accueil
+      </button>
+    </div>
+
+    <!-- DAY TABS -->
+    <div class="day-tabs">
+      <div class="day-tab active" data-day="lundi" onclick="switchDay('lundi')" role="tab" aria-selected="true" tabindex="0">
+        <div class="tab-day">Lundi</div>
+        <div class="tab-name">Full A</div>
+      </div>
+      <div class="day-tab" data-day="mercredi" onclick="switchDay('mercredi')" role="tab" aria-selected="false" tabindex="0">
+        <div class="tab-day">Mercredi</div>
+        <div class="tab-name">Full B</div>
+      </div>
+      <div class="day-tab" data-day="vendredi" onclick="switchDay('vendredi')" role="tab" aria-selected="false" tabindex="0">
+        <div class="tab-day">Vendredi</div>
+        <div class="tab-name">Full C</div>
+      </div>
+      <div class="day-tab" data-day="cardio" onclick="switchDay('cardio')" role="tab" aria-selected="false" tabindex="0">
+        <div class="tab-day">Weekend</div>
+        <div class="tab-name">Cardio</div>
+      </div>
+      <div class="day-tab" data-day="warmup" onclick="switchDay('warmup')" role="tab" aria-selected="false" tabindex="0">
+        <div class="tab-day">Avant</div>
+        <div class="tab-name">Échauffement</div>
+      </div>
+      <div class="day-tab" data-day="nutrition" onclick="switchDay('nutrition')" role="tab" aria-selected="false" tabindex="0">
+        <div class="tab-day">Nutrition</div>
+        <div class="tab-name">Recompo</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- ──────── LUNDI ──────── -->
+    <div class="day-panel active" data-day="lundi">
+      <div class="day-hero" data-day="lundi">
+        <div class="hero-label">Lundi</div>
+        <div class="hero-title">Full body A</div>
+        <div class="hero-sub">Force + brûlure — repos 2 min</div>
+      </div>
+
+      <div class="section-label">Fondamentaux</div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Squat barre libre <span class="badge badge-force">Force</span></div>
+            <div class="ex-scheme">3 × 6-8 · repos 2 min</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> 40 – 60 kg</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">8 reps propres avec 1-2 reps en réserve → charge correcte</span></div>
+            <div class="signal"><span class="sig-icon">⚠️</span><span class="sig-text">Moins de 6 reps → baisse de 10%</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Technique qui cède → baisse de 15-20%</span></div>
+          </div>
+          <div class="charge-tracker">
+            <span class="charge-label">Ma charge :</span>
+            <input class="charge-input" type="number" min="0" step="2.5" placeholder="—" data-key="squat-lundi" oninput="saveCharge(this)">
+            <span class="charge-unit">kg</span>
+            <span class="charge-saved">✓ sauvegardé</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Développé couché barre <span class="badge badge-force">Force</span></div>
+            <div class="ex-scheme">3 × 6-8 · repos 2 min</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> 40 – 55 kg</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">8 reps propres avec descente contrôlée → correct</span></div>
+            <div class="signal"><span class="sig-icon">⚠️</span><span class="sig-text">Moins de 6 reps → baisse de 10%</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Technique qui cède → baisse de 15-20%</span></div>
+          </div>
+          <div class="charge-tracker">
+            <span class="charge-label">Ma charge :</span>
+            <input class="charge-input" type="number" min="0" step="2.5" placeholder="—" data-key="bench-lundi" oninput="saveCharge(this)">
+            <span class="charge-unit">kg</span>
+            <span class="charge-saved">✓ sauvegardé</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Tractions pronation <span class="badge badge-hyp">Hyp.</span></div>
+            <div class="ex-scheme">3 × 5-8 · repos 2 min</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> Poids de corps — vise 5 reps propres</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">5-6 reps sans balancement → correct</span></div>
+            <div class="signal"><span class="sig-icon">⚠️</span><span class="sig-text">Moins de 5 reps propres → bandes de résistance</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Corps qui se balance → réduis l'amplitude d'abord</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label">Accessoires</div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Rowing haltères</div>
+            <div class="ex-scheme">3 × 8-10 · repos 90s</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> 12 – 16 kg / haltère</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">10 reps propres sans rotation du buste → correct</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Le dos se tord → trop lourd</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Élévations latérales</div>
+            <div class="ex-scheme">2 × 12-15 · repos 60s</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> 6 – 10 kg / haltère</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Coudes légèrement fléchis, pas de balancement → correct</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Tu te dandines pour monter → trop lourd</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Gainage planche</div>
+            <div class="ex-scheme">3 × 30-45s</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> 30s — augmente par paliers de 5s</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Bassin stable, dos plat → correct</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Les hanches montent ou descendent → réduis le temps</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Mollets debout (machine ou Smith)</div>
+            <div class="ex-scheme">3 × 12-15 · repos 60s</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> Poids de corps ou 20-40 kg</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Amplitude complète, talon en bas → correct</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Mouvement partiel, rebond → ralentis</span></div>
+          </div>
+          <div class="charge-tracker">
+            <span class="charge-label">Ma charge :</span>
+            <input class="charge-input" type="number" min="0" step="2.5" placeholder="—" data-key="mollets-lundi" oninput="saveCharge(this)">
+            <span class="charge-unit">kg</span>
+            <span class="charge-saved">✓ sauvegardé</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="day-panel" data-day="mercredi">
+      <div class="day-hero" data-day="mercredi">
+        <div class="hero-label">Mercredi</div>
+        <div class="hero-title">Full body B</div>
+        <div class="hero-sub">Force + circuit — repos 90s</div>
+      </div>
+
+      <div class="section-label">Fondamentaux</div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Soulevé de terre roumain <span class="badge badge-force">Force</span></div>
+            <div class="ex-scheme">3 × 6-8 · repos 2 min</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> 40 – 60 kg</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Dos plat, tension ischio-jambiers → correct</span></div>
+            <div class="signal"><span class="sig-icon">⚠️</span><span class="sig-text">Dos qui arrondit → trop lourd, baisse de 10%</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Tu perds la cambrure → baisse de 20%</span></div>
+          </div>
+          <div class="charge-tracker">
+            <span class="charge-label">Ma charge :</span>
+            <input class="charge-input" type="number" min="0" step="2.5" placeholder="—" data-key="sdt-mercredi" oninput="saveCharge(this)">
+            <span class="charge-unit">kg</span>
+            <span class="charge-saved">✓ sauvegardé</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Développé militaire barre <span class="badge badge-force">Force</span></div>
+            <div class="ex-scheme">3 × 6-8 · repos 2 min</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> 25 – 40 kg</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Tu pourrais faire 2 reps de plus → correct</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Tu te penches en arrière pour pousser → trop lourd</span></div>
+          </div>
+          <div class="charge-tracker">
+            <span class="charge-label">Ma charge :</span>
+            <input class="charge-input" type="number" min="0" step="2.5" placeholder="—" data-key="ohp-mercredi" oninput="saveCharge(this)">
+            <span class="charge-unit">kg</span>
+            <span class="charge-saved">✓ sauvegardé</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Rowing barre <span class="badge badge-hyp">Hyp.</span></div>
+            <div class="ex-scheme">3 × 6-8 · repos 2 min</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> 30 – 50 kg</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Buste stable à 45°, coudes près du corps → correct</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Tu te redresses pour tirer → trop lourd</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label">Accessoires</div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Curl barre EZ</div>
+            <div class="ex-scheme">3 × 8-10 · repos 90s</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> 20 – 30 kg</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Coudes fixes, pas de balancement → correct</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Les coudes partent en avant → trop lourd</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Face pulls poulie</div>
+            <div class="ex-scheme">2 × 15 · repos 60s</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> Léger — 10-15 kg à la pile</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Coudes hauts, rotation externe complète → correct</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Les coudes descendent → trop lourd</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Extensions lombaires</div>
+            <div class="ex-scheme">3 × 12-15</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> Poids de corps — mains sur poitrine</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Mouvement lent et contrôlé → correct</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Tu rebondis en bas → ralentis</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Mollets assis (machine)</div>
+            <div class="ex-scheme">3 × 12-15 · repos 60s</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> 20 – 40 kg selon machine</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Pause 1s en bas, montée explosive → correct</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Rebond en bas sans pause → recommence plus lentement</span></div>
+          </div>
+          <div class="charge-tracker">
+            <span class="charge-label">Ma charge :</span>
+            <input class="charge-input" type="number" min="0" step="2.5" placeholder="—" data-key="mollets-mercredi" oninput="saveCharge(this)">
+            <span class="charge-unit">kg</span>
+            <span class="charge-saved">✓ sauvegardé</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ──────── VENDREDI ──────── -->
+    <div class="day-panel" data-day="vendredi">
+      <div class="day-hero" data-day="vendredi">
+        <div class="hero-label">Vendredi</div>
+        <div class="hero-title">Full body C</div>
+        <div class="hero-sub">Densité — circuits supersets</div>
+      </div>
+
+      <div class="section-label">Fondamentaux</div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Presse à cuisses <span class="badge badge-force">Force</span></div>
+            <div class="ex-scheme">3 × 8 · repos 2 min 30</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> 80 – 120 kg (varie selon machine)</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Descente complète, genoux à 90° → correct</span></div>
+            <div class="signal"><span class="sig-icon">⚠️</span><span class="sig-text">Amplitude réduite → baisse de 10%</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Le dos décolle du siège → trop lourd</span></div>
+          </div>
+          <div class="charge-tracker">
+            <span class="charge-label">Ma charge :</span>
+            <input class="charge-input" type="number" min="0" step="5" placeholder="—" data-key="legpress-vendredi" oninput="saveCharge(this)">
+            <span class="charge-unit">kg</span>
+            <span class="charge-saved">✓ sauvegardé</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Développé couché haltères <span class="badge badge-hyp">Hyp.</span></div>
+            <div class="ex-scheme">3 × 8-10 · repos 2 min</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> 16 – 22 kg / haltère</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">10 reps avec descente contrôlée → correct</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Les haltères tremblent → trop lourd</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Tractions supination <span class="badge badge-hyp">Hyp.</span></div>
+            <div class="ex-scheme">3 × 5-8 · repos 2 min</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> Poids de corps — même repère que lundi</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Même nombre de reps qu'en pronation → normal</span></div>
+            <div class="signal"><span class="sig-icon">⚠️</span><span class="sig-text">Moins de reps → fatigue accumulée, c'est ok</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label">Accessoires</div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Fentes haltères <span class="badge badge-mob">Mobilité</span></div>
+            <div class="ex-scheme">3 × 10 / jambe</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> 8 – 12 kg / haltère ou poids de corps</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Genou avant aligné sur le pied → correct</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Le genou part en dedans → poids de corps d'abord</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Extension triceps poulie</div>
+            <div class="ex-scheme">2 × 12 · repos 60s</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> 10 – 15 kg à la pile</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Coudes fixes le long du corps → correct</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Les coudes bougent → trop lourd</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Relevés de jambes</div>
+            <div class="ex-scheme">3 × 10-12</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> Poids de corps — genoux fléchis si besoin</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Bas du dos reste plaqué → correct</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Le dos se creuse → fléchis les genoux davantage</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ex-card" onclick="toggle(this)" role="button" tabindex="0" onkeydown="handleKey(event,this)">
+        <div class="ex-main">
+          <div class="ex-left">
+            <div class="ex-name">Mollets unilatéraux (barre ou haltère)</div>
+            <div class="ex-scheme">3 × 10 / jambe · repos 60s</div>
+          </div>
+          <div class="ex-chevron">⌄</div>
+        </div>
+        <div class="ex-detail">
+          <div class="ex-start"><strong>Point de départ :</strong> Poids de corps ou haltère 10-20 kg</div>
+          <div class="signal-row">
+            <div class="signal"><span class="sig-icon">✅</span><span class="sig-text">Amplitude max, descente lente (3s) → correct</span></div>
+            <div class="signal"><span class="sig-icon">❌</span><span class="sig-text">Tu perds l'équilibre → appuie-toi sur un mur</span></div>
+          </div>
+          <div class="charge-tracker">
+            <span class="charge-label">Ma charge :</span>
+            <input class="charge-input" type="number" min="0" step="2.5" placeholder="—" data-key="mollets-vendredi" oninput="saveCharge(this)">
+            <span class="charge-unit">kg</span>
+            <span class="charge-saved">✓ sauvegardé</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ──────── ÉCHAUFFEMENT ──────── -->
+    <div class="day-panel" data-day="warmup">
+      <div class="warmup-hero">
+        <div class="hero-label" style="color:#d8b4fe;">Avant chaque séance</div>
+        <div class="hero-title">Échauffement</div>
+        <div class="hero-sub" style="color:var(--text2);">10 min · obligatoire</div>
+      </div>
+
+      <div class="warmup-block">
+        <div class="warmup-block-title">① Cardio général — 5 min</div>
+        <div class="warmup-item">
+          <span class="warmup-name">Vélo ou rameur</span>
+          <span class="warmup-detail">5 min · allure légère</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Alternative : marche rapide</span>
+          <span class="warmup-detail">5 min sur tapis incliné</span>
+        </div>
+      </div>
+
+      <div class="warmup-block">
+        <div class="warmup-block-title">② Mobilité articulaire — 3 min</div>
+        <div class="warmup-item">
+          <span class="warmup-name">Cercles d'épaules</span>
+          <span class="warmup-detail">10 reps × 2 sens</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Rotations hanches</span>
+          <span class="warmup-detail">10 reps / côté</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Fente basse (hip flexor)</span>
+          <span class="warmup-detail">20s / jambe</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Squat lent au poids de corps</span>
+          <span class="warmup-detail">10 reps · amplitude complète</span>
+        </div>
+      </div>
+
+      <div class="warmup-block">
+        <div class="warmup-block-title">③ Activation spécifique — 2 min</div>
+        <div class="warmup-item">
+          <span class="warmup-name">Lundi & Vendredi</span>
+          <span class="warmup-detail">1 série squat & bench à 50% de la charge</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Mercredi</span>
+          <span class="warmup-detail">1 série SDT roumain & OHP à 50%</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Tractions</span>
+          <span class="warmup-detail">Bandes de résistance × 5 reps assistées</span>
+        </div>
+      </div>
+
+      <div class="prog-note">
+        Ne saute jamais l'échauffement : les blessures surviennent presque toujours sur des muscles froids. 10 min investies = semaines de blessures évitées.
+      </div>
+    </div>
+
+    <!-- ──────── CARDIO ──────── -->
+    <div class="day-panel" data-day="cardio">
+      <div class="day-hero" data-day="lundi" style="background:#1e1e20;border-color:rgba(255,255,255,0.1);">
+        <div class="hero-label" style="color:var(--text3);">Weekend</div>
+        <div class="hero-title">Cardio</div>
+        <div class="hero-sub">Obligatoire — 2 séances/semaine</div>
+      </div>
+
+      <div class="cardio-grid">
+        <div class="cardio-item">
+          <div class="cardio-label">Option principale</div>
+          <div class="cardio-title">Marche inclinée</div>
+          <div class="cardio-desc">Samedi ET dimanche · 35-40 min</div>
+        </div>
+        <div class="cardio-item">
+          <div class="cardio-label">Option 2</div>
+          <div class="cardio-title">Vélo doux</div>
+          <div class="cardio-desc">20-30 min · récupération active</div>
+        </div>
+        <div class="cardio-item">
+          <div class="cardio-label">Optionnel</div>
+          <div class="cardio-title">HIIT</div>
+          <div class="cardio-desc">À éviter — préférer la marche inclinée</div>
+        </div>
+      </div>
+
+      <div class="prog-note">
+        Recompo : l'objectif est de MAINTENIR les charges, pas de progresser à tout prix. En déficit calorique, tenir la charge = succès. Ajoute 2.5 kg seulement si tu complètes toutes les séries facilement 2 semaines de suite. Déficit calorique : -300 kcal/jour max. Protéines : 2g/kg minimum.
+      </div>
+    </div>
+
+    <!-- ──────── NUTRITION ──────── -->
+    <div class="day-panel" data-day="nutrition">
+      <div class="day-hero" data-day="lundi" style="background:#1e1a2e;border-color:rgba(168,85,247,0.25);">
+        <div class="hero-label" style="color:#d8b4fe;">Recomposition</div>
+        <div class="hero-title">Nutrition</div>
+        <div class="hero-sub" style="color:var(--text2);">Le vrai levier — 60% du résultat</div>
+      </div>
+
+      <div class="section-label">Principes fondamentaux</div>
+
+      <div class="warmup-block">
+        <div class="warmup-block-title" style="color:#d8b4fe;">Déficit calorique</div>
+        <div class="warmup-item">
+          <span class="warmup-name">Objectif déficit</span>
+          <span class="warmup-detail">−200 à −300 kcal/jour</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Déficit max toléré</span>
+          <span class="warmup-detail">−500 kcal — au-delà, perte musculaire</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Jours d'entraînement</span>
+          <span class="warmup-detail">Manger légèrement plus (+100 kcal)</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Jours de repos</span>
+          <span class="warmup-detail">Déficit normal, glucides réduits</span>
+        </div>
+      </div>
+
+      <div class="warmup-block">
+        <div class="warmup-block-title" style="color:#d8b4fe;">Protéines — priorité absolue</div>
+        <div class="warmup-item">
+          <span class="warmup-name">Objectif minimum</span>
+          <span class="warmup-detail">2 g / kg de poids de corps</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Objectif optimal recompo</span>
+          <span class="warmup-detail">2.2 – 2.5 g / kg</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Sources recommandées</span>
+          <span class="warmup-detail">Poulet, œufs, fromage blanc, poisson</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Répartition</span>
+          <span class="warmup-detail">3 à 4 prises / jour · min. 30 g / repas</span>
+        </div>
+      </div>
+
+      <div class="warmup-block">
+        <div class="warmup-block-title" style="color:#d8b4fe;">Glucides & lipides</div>
+        <div class="warmup-item">
+          <span class="warmup-name">Glucides — timing</span>
+          <span class="warmup-detail">Avant et après l'entraînement en priorité</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Glucides — sources</span>
+          <span class="warmup-detail">Riz, patate douce, flocons d'avoine</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Lipides — minimum</span>
+          <span class="warmup-detail">0.8 g / kg — ne pas descendre en dessous</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Lipides — sources</span>
+          <span class="warmup-detail">Huile d'olive, avocat, noix, œufs entiers</span>
+        </div>
+      </div>
+
+      <div class="warmup-block">
+        <div class="warmup-block-title" style="color:#d8b4fe;">Sommeil & récupération</div>
+        <div class="warmup-item">
+          <span class="warmup-name">Sommeil minimum</span>
+          <span class="warmup-detail">7h — en dessous, le cortisol stocke les graisses</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Hydratation</span>
+          <span class="warmup-detail">2 – 2.5L d'eau / jour</span>
+        </div>
+        <div class="warmup-item">
+          <span class="warmup-name">Alcool</span>
+          <span class="warmup-detail">Bloque la lipolyse 24-48h — à limiter fortement</span>
+        </div>
+      </div>
+
+      <div class="prog-note">
+        Recompo = patience. Les changements visibles arrivent en 8 à 12 semaines. Ne te pèse pas chaque jour — prends des photos toutes les 3 semaines. La balance ment, le miroir et les charges parlent mieux.
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /app -->
+
+<!-- INSTALL BANNER (Android/Chrome) -->
+<div class="install-banner hidden" id="installBanner">
+  <div class="install-icon">💪</div>
+  <div class="install-text">
+    <strong>Ajouter à l'écran d'accueil</strong>
+    <span>Accès rapide sans navigateur</span>
+  </div>
+  <div class="install-actions">
+    <button class="btn-install" onclick="triggerInstall()">Installer</button>
+    <button class="btn-dismiss" onclick="dismissBanner()">Plus tard</button>
+  </div>
+</div>
+
+<!-- iOS HINT (shown when on iOS and banner dismissed) -->
+<div class="ios-hint hidden" id="iosHint" style="position:fixed;bottom:calc(var(--safe-bottom)+16px);left:16px;right:16px;z-index:100;max-width:448px;margin:0 auto;">
+  Sur iPhone : appuie sur <strong>⎋ Partager</strong> puis <strong>"Sur l'écran d'accueil"</strong> pour créer un raccourci.
+</div>
+
+<script>
+// ── MANIFEST (inline via Blob) ──────────────────────────────
+const manifest = {
+  name: "Programme Recomposition 3J",
+  short_name: "Recompo 3J",
+  description: "Programme recomposition 3 jours par semaine",
+  start_url: "./",
+  display: "standalone",
+  background_color: "#0f0f10",
+  theme_color: "#0f0f10",
+  orientation: "portrait",
+  icons: [
+    {
+      src: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='100' fill='%230f0f10'/><text x='256' y='340' font-size='280' text-anchor='middle' font-family='system-ui'>💪</text></svg>`),
+      sizes: "512x512",
+      type: "image/svg+xml",
+      purpose: "any maskable"
+    }
+  ]
+};
+
+const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+document.getElementById('manifest-link').href = URL.createObjectURL(blob);
+
+// ── TAB SWITCHING ───────────────────────────────────────────
+function switchDay(day) {
+  document.querySelectorAll('.day-tab').forEach(t => {
+    t.classList.remove('active');
+    t.setAttribute('aria-selected', 'false');
+  });
+  document.querySelectorAll('.day-panel').forEach(p => p.classList.remove('active'));
+  const tab = document.querySelector(`.day-tab[data-day="${day}"]`);
+  const panel = document.querySelector(`.day-panel[data-day="${day}"]`);
+  if (tab) { tab.classList.add('active'); tab.setAttribute('aria-selected', 'true'); }
+  if (panel) panel.classList.add('active');
+  document.querySelector('.content').scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── EXERCISE TOGGLE ─────────────────────────────────────────
+function toggle(card) {
+  const isOpen = card.classList.contains('open');
+  const panel = card.closest('.day-panel');
+  panel.querySelectorAll('.ex-card.open').forEach(c => c.classList.remove('open'));
+  if (!isOpen) card.classList.add('open');
+}
+
+// ── KEYBOARD ACCESSIBILITY ───────────────────────────────────
+function handleKey(e, card) {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    toggle(card);
+  }
+}
+
+// ── CHARGE TRACKING (localStorage) ──────────────────────────
+function saveCharge(input) {
+  const key = 'charge_' + input.dataset.key;
+  const val = input.value.trim();
+  if (val !== '') {
+    try {
+      localStorage.setItem(key, val);
+      const saved = input.parentElement.querySelector('.charge-saved');
+      if (saved) {
+        saved.classList.add('show');
+        clearTimeout(input._saveTimer);
+        input._saveTimer = setTimeout(() => saved.classList.remove('show'), 1800);
+      }
+    } catch(e) { /* localStorage indisponible */ }
+  }
+}
+
+function loadCharges() {
+  document.querySelectorAll('.charge-input[data-key]').forEach(input => {
+    try {
+      const val = localStorage.getItem('charge_' + input.dataset.key);
+      if (val !== null) input.value = val;
+    } catch(e) { /* localStorage indisponible */ }
+  });
+}
+
+// Charger les charges sauvegardées au démarrage
+loadCharges();
+
+// ── PWA INSTALL ─────────────────────────────────────────────
+let deferredPrompt = null;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isInStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  // Show header button
+  document.getElementById('headerInstallBtn').classList.remove('hidden');
+  // Show banner after 2s
+  setTimeout(() => {
+    document.getElementById('installBanner').classList.remove('hidden');
+  }, 2000);
+});
+
+async function triggerInstall() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    dismissBanner();
+    document.getElementById('headerInstallBtn').classList.add('hidden');
+  } else if (isIOS && !isInStandalone) {
+    document.getElementById('iosHint').classList.remove('hidden');
+    setTimeout(() => document.getElementById('iosHint').classList.add('hidden'), 6000);
+  }
+}
+
+function dismissBanner() {
+  document.getElementById('installBanner').classList.add('hidden');
+}
+
+// iOS: show header hint button automatically
+if (isIOS && !isInStandalone) {
+  const btn = document.getElementById('headerInstallBtn');
+  btn.textContent = '⊕ Raccourci';
+  btn.classList.remove('hidden');
+  btn.onclick = triggerInstall;
+}
+
+// Hide banner if already installed
+if (isInStandalone) {
+  document.getElementById('headerInstallBtn').classList.add('hidden');
+}
+</script>
+</body>
+</html>
